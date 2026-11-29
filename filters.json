@@ -1,0 +1,91 @@
+{
+  "_help": "Patterns are case-insensitive regular expressions matched against the job title. A job is dropped if it matches 'exclude', then gets the FIRST category whose pattern matches. Jobs matching no category are hidden. Delete a category to stop tracking it.",
+
+  "exclude": "engineer|engineering|developer|software|firmware|hardware|scientist|technician|machinist|devops|\\bsre\\b|architect|welder|assembler|inspector|\\bcnc\\b|electrician|mechanic|researcher|research scientist|\\bml\\b|machine learning|data scientist|test pilot|avionics|propulsion|\\bgnc\\b|quality (assurance|control) (inspector|tech)|\\btest\\b|information systems? security|\\bisso\\b|\\bissm\\b|security operations center|\\bsoc\\b|cyber|forward deployed|\\bfde\\b|telecommunications|network (administrator|analyst|operations)|help ?desk|system administrator",
+
+  "skipJobFamilies": "engineer|software|technology|information technology|digital|scien|manufactur|production|assembly|technician|technical|quality|test|craft|union|hourly|mechanic|maintenance|aftermarket|field serv|flight|research|cyber|health|language|aviation|service contract|\\bsca\\b|industrial",
+
+  "excludeAnyField": "skill\\s*-?\\s*bridge",
+  "_excludeAnyField_help": "Roles whose title, department or job type match this pattern are always removed (e.g. DoD SkillBridge programs).",
+
+  "payFloor": {
+    "_help": "Full-time roles whose published pay tops out below these amounts are removed. Internships are never removed. Roles that don't publish pay are kept. Uses the TOP of a posted range, so a $90k-$120k role stays.",
+    "annual": 100000,
+    "hourly": 45
+  },
+
+  "groups": [
+    { "id": "natsec", "name": "NatSec100" },
+    { "id": "prime",  "name": "Defense primes" },
+    { "id": "other",  "name": "Other defense tech" }
+  ],
+
+  "internship":"\\bintern\\b|internship|co-?op\\b|summer 20\\d\\d|\\bfellow(ship)?\\b|new grad|apprentice",
+
+  "categories": [
+    { "name": "People & Recruiting",        "pattern": "recruit|talent|\\bpeople\\b|human resources|\\bhr\\b|hrbp|benefits|compensation|university relations|learning (&|and) development|workplace" },
+    { "name": "Legal & Compliance",         "pattern": "legal|counsel|attorney|paralegal|compliance|export control|trade control|\\bitar\\b|ethics|privacy" },
+    { "name": "Business Development & Sales","pattern": "business development|\\bbd\\b|sales|account (executive|manager|director)|\\bcapture\\b|partnerships?\\b|growth|customer success|go-to-market|\\bgtm\\b|commercial lead|mission (lead|manager)" },
+    { "name": "Strategy & Operations",      "pattern": "strateg|business operations|bizops|\\bbiz ops\\b|chief of staff|operations (analyst|associate|manager|lead|specialist)|business analyst|special projects" },
+    { "name": "Finance & Accounting",       "pattern": "financ|\\bfp&a\\b|accountant|accounting|controller|treasury|\\btax\\b|audit|payroll|billing|accounts (payable|receivable)|investor relations|corporate development" },
+    { "name": "Program Management & Contracts","pattern": "program manag|project manag|program (analyst|coordinator|director|lead)|\\bpmo\\b|contracts?\\b|subcontract|pricing|proposal" },
+    { "name": "Policy & Government Affairs", "pattern": "policy|government (affairs|relations)|legislative|public affairs|public sector" },
+    { "name": "Marketing & Communications", "pattern": "marketing|communications|\\bbrand\\b|content|social media|\\bevents?\\b|public relations|\\bpr\\b|copywrit|creative|media|storytell" },
+    { "name": "Supply Chain & Procurement", "pattern": "supply chain|procurement|buyer|purchasing|sourcing|logistics|\\bplanner\\b|material(s)? (manager|planner|analyst)|vendor" },
+    { "name": "Security & Facilities",      "pattern": "facility security|security (officer|specialist|manager|coordinator)|\\bfso\\b|clearance|industrial security|facilities|executive assistant|office manager|administrative" },
+    { "name": "Product Management",         "pattern": "product (manager|management|lead|owner)" }
+  ],
+
+  "mbaFit": {
+    "_help": "Every role starts at 'base' points. Category points, every matching title rule, and the description/pay signals are added. Score >= strong is 'Strong fit', >= possible is 'Possible fit', anything lower is hidden by default (still visible under 'All roles'). Title patterns are case-insensitive regular expressions.",
+    "base": 50,
+    "strong": 75,
+    "possible": 45,
+
+    "categoryPoints": {
+      "Strategy & Operations": 20,
+      "Policy & Government Affairs": 20,
+      "Product Management": 15,
+      "Business Development & Sales": 10,
+      "Finance & Accounting": 10,
+      "Program Management & Contracts": 5,
+      "Marketing & Communications": 5,
+      "Supply Chain & Procurement": 0,
+      "Legal & Compliance": 0,
+      "People & Recruiting": -5,
+      "Security & Facilities": -15
+    },
+
+    "titleRules": [
+      { "points": 30,  "reason": "MBA-type program or role",
+        "pattern": "\\bmba\\b|leadership development|rotational|\\bldp\\b|chief of staff|strategy associate|associate,? (strategy|corporate|business)|(graduate|master'?s) (intern|program)" },
+      { "points": 15,  "reason": "Core MBA function",
+        "pattern": "strateg|corporate development|\\bm&a\\b|mergers|business development|\\bcapture\\b|fp&a|financial planning|pricing|government (relations|affairs)|public policy|partnerships?\\b|investor relations|go-to-market|business operations|bizops|category manag|sourcing manag|supply chain (strategy|manager)|program manag|product manag|growth|commercial" },
+      { "points": 10,  "reason": "Mid/senior level",
+        "pattern": "\\b(senior|sr\\.?|lead|manager|principal|staff|stf)\\b|level\\s*[34]\\b|\\b[EL][3-5]\\b|\\b(III|IV)\\b|\\s[34](\\s|$|/)" },
+      { "points": -15, "reason": "Engineering-leaning program role",
+        "pattern": "technical program|\\btpm\\b|engineering program|technical project" },
+      { "points": -10, "reason": "Quota-carrying sales role",
+        "pattern": "account executive|sales specialist|\\baccount manager\\b|sales executive" },
+      { "points": -10, "reason": "Executive level (a stretch right after an MBA)",
+        "pattern": "vice president|\\bs?vp\\b|\\bchief\\b(?! of staff)|head of|\\bdirector\\b" },
+      { "points": -25, "reason": "Junior or administrative",
+        "pattern": "\\bclerk|assistant\\b|coordinator|administrator|administrative|receptionist|scheduler|entry[- ]level|\\bjunior\\b|\\bjr\\.?\\b|trainee|(?<!manager|director|mgr|program|project)\\s(I|1)\\b(?!\\s*[-–]\\s*\\w)" },
+      { "points": -15, "reason": "Transactional supply chain",
+        "pattern": "\\bbuyer\\b|\\bplanner\\b|expedit|inventory|warehouse|material (handler|coordinator)|shipping|receiving|\\bdriver\\b" },
+      { "points": -40, "reason": "Trade or security operations",
+        "pattern": "security (officer|guard)|\\bguard\\b|badg|\\bfso\\b|facility security|technician|mechanic|welder|operator|custodian|janitor" },
+      { "points": -25, "reason": "Law-degree or legal-staff role",
+        "pattern": "\\b(attorney|counsel|paralegal)\\b" },
+      { "points": -15, "reason": "Recruiting role",
+        "pattern": "recruiter|recruiting coordinator|sourcer" },
+      { "points": -15, "reason": "Entry-level sales",
+        "pattern": "(sales|account) (representative|rep\\b|development rep)|\\bsdr\\b|\\bbdr\\b|inside sales" }
+    ],
+
+    "internships": [
+      { "points": 25,  "reason": "Graduate / MBA internship", "pattern": "\\bmba\\b|graduate|master" },
+      { "points": -20, "reason": "Undergraduate or co-op internship", "pattern": "undergrad|co-?op|sophomore|freshman|high school|apprentic|associate'?s degree" }
+    ]
+  }
+}

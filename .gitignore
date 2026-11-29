@@ -1,0 +1,9 @@
+# Saved data lives on the "tracker-data" branch (written by the GitHub update), not here
+data/
+# Old laptop publishing folder and build output
+site-publish/
+_site/
+_resume-test/
+*.tmp
+# Local editor/assistant settings
+.claude/

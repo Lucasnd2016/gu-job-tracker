@@ -1,0 +1,135 @@
+# Georgetown National Security Tech Job Tracker: the twice-daily update, run by GitHub (free for public repositories).
+#  - Runs at 8:07 AM and 5:07 PM Eastern (GitHub can start scheduled runs a few minutes late).
+#    Both the summer (EDT) and winter (EST) times are listed; the "when" step skips the one that doesn't apply.
+#  - Saved data (job history, caches) lives on the "tracker-data" branch, replaced on every run so the repository stays small.
+#  - The website is published to GitHub Pages (Settings > Pages > Source must be "GitHub Actions").
+#  - Run it by hand: Actions tab > "Update jobs" > Run workflow. It also runs after changes are pushed (see "push").
+name: Update jobs
+
+on:
+  schedule:
+    - cron: '7 12 * * *'   # 8:07 AM EDT
+    - cron: '7 13 * * *'   # 8:07 AM EST
+    - cron: '7 21 * * *'   # 5:07 PM EDT
+    - cron: '7 22 * * *'   # 5:07 PM EST
+  workflow_dispatch:
+  # also run when the tracker's code or settings change, so edits (and uploaded vote files) show up right away
+  push:
+    branches: [main]
+    paths:
+      - 'companies.json'
+      - 'filters.json'
+      - 'skills.json'
+      - 'dashboard.html'
+      - '*.ps1'
+      - 'feedback/**'
+      - 'lib/**'
+      - '.github/workflows/update-jobs.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-jobs
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write   # to save the data branch
+    outputs:
+      go: ${{ steps.when.outputs.go }}
+    steps:
+      - name: Use Eastern time and keep files byte-for-byte
+        shell: powershell
+        run: |
+          tzutil /s "Eastern Standard Time"
+          git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - name: Is this the right time for today's season?
+        id: when
+        shell: powershell
+        run: |
+          $tz  = [TimeZoneInfo]::FindSystemTimeZoneById('Eastern Standard Time')
+          $dst = $tz.IsDaylightSavingTime([DateTime]::UtcNow)
+          $sched = '${{ github.event.schedule }}'
+          $go = $true
+          if ($sched) { $go = ($dst -and ($sched -in '7 12 * * *', '7 21 * * *')) -or ((-not $dst) -and ($sched -in '7 13 * * *', '7 22 * * *')) }
+          Write-Host "Schedule '$sched', daylight saving time: $dst, running: $go"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "go=$($go.ToString().ToLower())"
+
+      - name: Get saved data
+        if: steps.when.outputs.go == 'true'
+        shell: powershell
+        run: |
+          git fetch -q --depth 1 origin tracker-data
+          if ($LASTEXITCODE) { throw 'The tracker-data branch (saved job history) was not found' }
+          New-Item -ItemType Directory -Force data | Out-Null
+          Push-Location data
+          git --git-dir=..\.git --work-tree=. checkout FETCH_HEAD -- .
+          if ($LASTEXITCODE) { throw 'Could not restore saved data' }
+          Pop-Location
+          Get-ChildItem data -File | Format-Table Name, Length
+
+      - name: Update jobs and build the website
+        id: run
+        if: steps.when.outputs.go == 'true'
+        continue-on-error: true
+        shell: powershell
+        run: .\Cloud-Run.ps1
+
+      - name: Save data
+        if: steps.when.outputs.go == 'true' && !cancelled()
+        shell: powershell
+        run: |
+          $git = (Resolve-Path .git).Path
+          $env:GIT_INDEX_FILE = Join-Path $env:RUNNER_TEMP 'tracker-data.idx'
+          Push-Location data
+          Get-ChildItem -Filter *.tmp | Remove-Item
+          git --git-dir=$git --work-tree=. add -A
+          $tree = git --git-dir=$git write-tree
+          $msg = "Saved data $(Get-Date -Format 'yyyy-MM-dd HH:mm') Eastern"
+          $commit = git --git-dir=$git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit-tree $tree -m $msg
+          git --git-dir=$git push -q -f origin "$($commit):refs/heads/tracker-data"
+          if ($LASTEXITCODE) { throw 'Could not save data' }
+          Pop-Location
+
+      - uses: actions/upload-artifact@v7
+        if: steps.when.outputs.go == 'true' && !cancelled()
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+          retention-days: 3
+
+      - name: Report a failed update
+        if: steps.run.outcome == 'failure'
+        shell: powershell
+        run: |
+          Write-Host 'The update failed. The website was still republished so visitors see a warning banner.'
+          exit 1
+
+  deploy:
+    needs: update
+    if: ${{ !cancelled() && needs.update.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
