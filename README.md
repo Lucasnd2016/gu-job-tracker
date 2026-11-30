@@ -6,18 +6,18 @@ hiring platform, and rates each role's fit for MBAs.
 
 ## Shared website
 **https://lucasnd2016.github.io/gu-job-tracker/** works for anyone, on any device, with nothing to install.
-It updates itself after each morning's refresh (`Publish-Site.ps1`, run by `Run-Daily.ps1`). Double-click
-`Publish now.cmd` to upload right away. Only the dashboard and its job data are published; job history,
-logs, vote files and scripts stay on this computer.
+## How it updates
+GitHub updates the jobs and republishes the website **every day at 8 AM and 5 PM Eastern** on its own
+computers (free for public repositories), so no one's laptop needs to be on. See
+`.github/workflows/update-jobs.yml` and [HANDOFF.md](HANDOFF.md). It also updates whenever the settings
+change. To run an extra update: the repository's **Actions** tab > **Update jobs** > **Run workflow**
+(`Publish now.cmd` opens that page). If an update fails, GitHub emails the owner and the website shows a
+warning banner. Run times are in `run-history.csv` on the `tracker-data` branch.
 
 ## Use it
-- **Refresh + open:** double-click `Run tracker.cmd` (about 15 minutes for all companies).
-- **Just look:** open `dashboard.html` in any browser.
-- A Windows scheduled task ("NatSec Job Tracker") refreshes the data every day at 8:00 AM and 5:00 PM
-  (waking the computer from sleep if needed) by running
-  `Run-Daily.ps1`. If a refresh takes longer than **25 minutes** it's stopped, and you get a Windows
-  notification plus a warning banner on the dashboard (same if it fails). Run times are logged in
-  `data/run-history.csv`.
+- **On the web:** the link above.
+- **From a local copy:** double-click `Run tracker.cmd`; it downloads the latest data from GitHub and opens
+  `dashboard.html`.
 
 Each run records when every job was first seen, so over time the dashboard shows what's new
 and what's been taken down.
@@ -85,13 +85,12 @@ while a location is set; the dashboard says how many.
 ## Thumbs up / down feedback (free, no AI)
 1. Click 👍 or 👎 on any role. 👍 makes it Strong, 👎 hides it. This works instantly in your browser.
 2. Click **Export votes** in the side panel. It downloads `natsec-job-feedback-<date>.json`.
-3. Put that file in the **`feedback`** folder next to this README. (The tracker also picks up
-   files left in your Downloads folder.) Classmates can send you their exported files too;
-   drop them all in `feedback` and votes are combined (more 👍 than 👎 = good fit).
-4. The next refresh applies the votes for everyone and writes `data/feedback-report.txt`, a
-   list of roles where the votes disagreed with the rules and which rules were involved.
-   Use it to adjust the points in `filters.json`, then run
-   `powershell -ExecutionPolicy Bypass -File .\Update-Jobs.ps1 -RebuildOnly` (a few seconds).
+3. Upload that file into the repository's **`feedback`** folder on github.com (**Add file** > **Upload
+   files** > **Commit changes**). Classmates can send you their exported files too; upload them all and
+   votes are combined (more 👍 than 👎 = good fit).
+4. The upload starts an update that applies the votes for everyone and writes `feedback-report.txt`
+   (on the `tracker-data` branch), a list of roles where the votes disagreed with the rules and which
+   rules were involved. Use it to adjust the points in `filters.json`.
 
 ## Files
 | File | What it is |

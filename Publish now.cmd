@@ -1,8 +1,5 @@
 @echo off
-rem Double-click to upload the current dashboard to the shared website (GitHub Pages) right now.
-rem If GitHub asks you to sign in, a browser window opens; approve it.
-cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Publish-Site.ps1"
-echo.
-echo Website: https://lucasnd2016.github.io/gu-job-tracker/
-pause
+rem The website now updates itself on GitHub at 8 AM and 5 PM Eastern.
+rem Double-click to open the GitHub page where you can start an extra update now:
+rem click "Run workflow", then the green "Run workflow" button. It takes about 20-30 minutes.
+start "" "https://github.com/Lucasnd2016/gu-job-tracker/actions/workflows/update-jobs.yml"

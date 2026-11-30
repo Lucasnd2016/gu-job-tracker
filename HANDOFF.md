@@ -9,78 +9,90 @@ A dashboard of non-engineering, MBA-relevant job openings at:
 - the legacy defense primes,
 - other defense-tech companies like Palantir.
 
-Each morning a Windows scheduled task pulls every open job straight from each company's own
-hiring platform, filters and scores them, and rebuilds the dashboard.
+Twice a day (8 AM and 5 PM Eastern), GitHub runs the update on its own computers: it pulls every
+open job straight from each company's own hiring platform, filters and scores them, and republishes
+the website. **No one's computer needs to be on.** (Until Nov 29, 2026 this ran on the original owner's
+laptop, which kept missing updates while asleep.)
 
-**It costs nothing to run.** No accounts, no API keys, no AI services, no paid software.
-Everything runs on one Windows computer using the built-in Windows PowerShell.
+**It costs nothing to run.** GitHub Actions and GitHub Pages are free for public repositories. No API
+keys, no AI services, no paid software. The scripts are plain Windows PowerShell, so they also run on
+any Windows computer if you ever need to.
 
-## Taking over: setup on your computer (about 5 minutes)
-1. **Copy the whole folder** to your computer, for example `Documents\GU Job Tracker`.
-   Keep the `data` folder: `data\jobs-db.json` holds the history of when every job was first
-   seen (date and, since Nov 27, 2026, time), which is how the "New: last 24 hours / 72 hours / this week"
-   filter works. Job type (full-time / part-time / internship) comes from the job board where it says, or the
-   title (e.g. "PART-TIME"); everything else counts as full-time.
-2. **Open the folder in File Explorer**, click the address bar, type `powershell` and press Enter.
-   A window opens in that folder.
-3. **Turn on the daily refresh** by running:
-   ```
-   powershell -ExecutionPolicy Bypass -File .\Install-DailyTask.ps1
-   ```
-   It sets updates at 8:00 AM and 5:00 PM daily with a 25-minute limit, pointed at wherever the folder is,
-   and allowed to wake the computer from sleep. Also turn on **Allow wake timers** (Power Options >
-   Change advanced power settings > Sleep) for battery and plugged-in; the installer warns if it's off.
-   Re-run it any time you move the folder.
-4. **Do a first refresh now:** double-click `Run tracker.cmd`. It takes 15–30 minutes and opens
-   the dashboard when done.
-5. **On the old owner's computer,** turn their copy off so two computers aren't both running it:
-   ```
-   powershell -ExecutionPolicy Bypass -File .\Install-DailyTask.ps1 -Remove
-   ```
+## Where everything lives
+- **GitHub repository** `Lucasnd2016/gu-job-tracker` (public):
+  - branch **`main`**: the code and settings (`companies.json`, `filters.json`, `skills.json`, the scripts,
+    `dashboard.html`, `feedback\` vote files, and the workflow `.github\workflows\update-jobs.yml`).
+  - branch **`tracker-data`**: the saved data (`jobs-db.json` = every job ever seen and when, which is how
+    "New: last 24 hours / 72 hours / this week" works; caches; qualifications). Each update replaces it
+    with one fresh copy, so the repository doesn't grow. Don't edit it by hand.
+- **Website**: https://lucasnd2016.github.io/gu-job-tracker/, published by the same workflow (GitHub Pages,
+  Settings > Pages > Source = "GitHub Actions").
+- **A local copy** (optional): a folder connected to the repository with Git. Handy for editing with
+  Claude Code; `Run tracker.cmd` downloads the latest data into it and opens the dashboard.
 
-**Requirements:** Windows 10 or 11, an internet connection, and the computer on, asleep or able to wake
-at 8 AM and 5 PM. A sleeping computer is woken and kept awake until the update is uploaded. A computer
-that's shut down or out of battery can't be woken; the update runs the next time it's on.
+## Taking over (about 10 minutes)
+1. **Get access.** Either the old owner adds you as a collaborator (repository Settings > Collaborators),
+   or transfers the repository to you (Settings > General > Transfer). A transfer changes the website
+   address to `<your-username>.github.io/gu-job-tracker/`.
+2. **Get notified when an update fails.** GitHub emails the person who last changed the schedule in
+   `.github\workflows\update-jobs.yml`, so make one small edit to that file yourself on github.com (e.g. a
+   comment), or ask the old owner to. Also check github.com > Settings > Notifications > Actions is on.
+3. **(Optional) a local copy for editing:** install Git for Windows (free), then in PowerShell run
+   `git clone https://github.com/<owner>/gu-job-tracker.git "GU Job Tracker"` and double-click
+   `Run tracker.cmd` in that folder to download the data.
 
-## How it works (one paragraph)
-`Run-Daily.ps1` (started by the scheduled task) runs `Update-Jobs.ps1`, which:
-- reads `companies.json` (which job boards to read),
-- downloads the open jobs from each one,
-- keeps a history in `data\jobs-db.json`,
-- applies the rules in `filters.json` (non-engineering categories, MBA-fit score, pay floor,
-  SkillBridge exclusion),
-- writes `data\jobs-data.js`,
-- then (via `Quals.ps1`) reads the qualifications of new roles for the resume matcher, for at most
-  3 minutes and never past minute 21 of the run, and writes `data\quals-index.js` + `data\quals\`.
-  Roles it doesn't get to are read on the next run.
+**Job type** (full-time / part-time / internship) comes from the job board where it says, or the title
+(e.g. "PART-TIME"); everything else counts as full-time.
+
+## How it works
+GitHub runs `.github\workflows\update-jobs.yml` at 8:07 AM and 5:07 PM Eastern (it adjusts for daylight
+saving time; GitHub sometimes starts scheduled runs a few minutes late). It also runs whenever code or settings
+change on `main`. Each run:
+1. restores the saved data from the `tracker-data` branch into `data\`,
+2. runs `Cloud-Run.ps1`, which runs `Update-Jobs.ps1`. That script reads `companies.json`, downloads the open
+   jobs from each board, keeps the history in `data\jobs-db.json`, applies `filters.json` (non-engineering
+   categories, MBA-fit score, pay floor, SkillBridge exclusion), writes `data\jobs-data.js`, then (via
+   `Quals.ps1`) reads the qualifications of roles that haven't been read yet for the resume matcher (up to
+   15 minutes per run). `Cloud-Run.ps1` records the run (`data\run-status.js`, `data\run-history.csv`)
+   and builds the website into `_site\` (`Publish-Site.ps1 -OutDir`),
+3. saves `data\` back to `tracker-data`, and publishes the website to GitHub Pages.
+
+A run takes about 20-40 minutes. If it fails, GitHub emails you (see "Taking over", step 2) and the
+website shows a warning banner; the previous data stays up. The next scheduled run tries again.
 
 The resume matcher in the dashboard runs entirely in each visitor's browser: resumes are never
 uploaded, so there's nothing to store, secure or delete on your side.
 
-`dashboard.html` reads that file. There is no server or database; it's all files in this folder.
-If a refresh runs past 25 minutes or fails, `Run-Daily.ps1` stops it, pops up a Windows
-notification, and shows a warning banner on the dashboard.
-
 ## Files
 | File / folder | What it's for | Edit it? |
 |---|---|---|
-| `dashboard.html` | The dashboard people use | Rarely |
+| `dashboard.html` | The dashboard people use (published as the website's `index.html`) | Rarely |
 | `companies.json` | Every company and the job board it's read from | Yes: add or remove companies |
 | `filters.json` | What counts as a non-engineering role, MBA-fit scoring rules, pay floor, exclusions | Yes: tune the rules |
-| `Update-Jobs.ps1` | The refresh engine | Only to support a new hiring platform |
-| `Run-Daily.ps1` | Runs the refresh with the time limit and alerts | No |
-| `Install-DailyTask.ps1` | Turns the 8 AM / 5 PM updates on, off, or moves them | Run it, don't edit |
-| `Check-Boards.ps1` | Health check: every job board loads and belongs to the right company | Run it monthly |
-| `Run tracker.cmd` | Double-click for a refresh right now | No |
-| `Build-Places.ps1` | Rebuilds the US place list from a newer Census file | Rarely (every few years) |
+| `skills.json` | Skills the resume matcher looks for (name, pattern, role areas) | Yes: add skills, fix patterns |
+| `feedback\` | 👍/👎 vote files exported from the dashboard | Upload vote files here |
 | `career-sources.md` | Every job board in use and how each was verified | Keep it current |
-| `feedback\` | 👍/👎 vote files exported from the dashboard | Drop vote files here |
-| `skills.json` | Skills the resume matcher looks for (name, pattern, role areas) | Yes: add skills, fix patterns, then `-RebuildOnly` |
+| `.github\workflows\update-jobs.yml` | The GitHub schedule and steps | Only to change the times |
+| `Update-Jobs.ps1` | The update engine | Only to support a new hiring platform |
 | `Quals.ps1` | Reads each posting's qualifications for the resume matcher | Only if a job site changes its layout |
+| `Cloud-Run.ps1` | What GitHub runs: the update, run record, website build | No |
+| `Check-Boards.ps1` | Health check: every job board loads and belongs to the right company | Run it monthly |
+| `Get-CloudData.ps1`, `Run tracker.cmd` | Download the latest data to a local copy and open the dashboard | No |
+| `Publish now.cmd` | Opens the GitHub page where you can start an extra update | No |
+| `Build-Places.ps1` | Rebuilds the US place list from a newer Census file | Rarely (every few years) |
 | `lib\pdfjs\` | Mozilla's pdf.js, so the dashboard can read PDF resumes | No (`Convert-PdfJs.ps1` explains updating) |
-| `data\` | Generated data. **Back up `jobs-db.json`** (job history) | No |
+| `Run-Daily.ps1`, `Install-DailyTask.ps1`, `Publish-Site.ps1` (upload part) | The old laptop-based schedule; now switched off automatically while the workflow file exists | No |
+| `data\` | Generated data (lives on the `tracker-data` branch) | No |
 
 ## Common tasks
+**Make a change** (any file on `main`). Easiest: on github.com open the file, click the pencil icon, edit,
+then "Commit changes". Or edit a local copy and push it (Claude Code can do this for you). Changes to
+`companies.json`, `filters.json`, `skills.json`, `dashboard.html`, the scripts or `feedback\` start an
+update automatically, so the website reflects them in about 30 minutes.
+
+**Run an extra update now:** repository > **Actions** tab > **Update jobs** (left) > **Run workflow** >
+green **Run workflow**. (`Publish now.cmd` opens that page.)
+
 **Add a company.**
 1. Find its careers page and click through to the job list. The web address tells you the
    platform: `greenhouse.io`, `ashbyhq.com`, `lever.co`, `myworkdayjobs.com`, `icims.com`,
@@ -88,20 +100,16 @@ notification, and shows a warning banner on the dashboard.
    `/search/` page, or a Radancy (TalentBrew) `/search-jobs` page.
 2. Copy a similar entry in `companies.json` and change the name and `id`. The `id` formats
    for each platform are in the existing entries.
-3. Test it with `powershell -ExecutionPolicy Bypass -File .\Update-Jobs.ps1 -Only "Company Name"`.
-4. Add the board to `career-sources.md`.
+3. Optional local test: `powershell -ExecutionPolicy Bypass -File .\Update-Jobs.ps1 -Only "Company Name"`.
+4. Commit the change, and add the board to `career-sources.md`.
 
-**Remove a company:** delete its entry from `companies.json`. Its roles disappear on the next refresh.
+**Remove a company:** delete its entry from `companies.json`. Its roles disappear on the next update.
 
-**Tune which roles show up or how they're rated:** edit `filters.json`. Each section has a
-`_help` note. After saving, apply the changes in seconds without re-downloading:
-```
-powershell -ExecutionPolicy Bypass -File .\Update-Jobs.ps1 -RebuildOnly
-```
-`data\feedback-report.txt` (written after each refresh) shows where people's 👍/👎 votes disagree
-with the rules. Use it to decide what to change.
+**Tune which roles show up or how they're rated:** edit `filters.json` (each section has a `_help` note)
+and commit. `feedback-report.txt` on the `tracker-data` branch (written each update) shows where people's
+👍/👎 votes disagree with the rules. Use it to decide what to change.
 
-**Health check (run monthly, or when something looks off):**
+**Health check (run monthly, or when something looks off)**, from a local copy:
 ```
 powershell -ExecutionPolicy Bypass -File .\Check-Boards.ps1
 ```
@@ -109,49 +117,39 @@ It confirms every board in `companies.json` still loads, still has jobs, and tha
 actually name the company. That catches a company that switched job platforms (Slingshot Aerospace
 did in Nov 2026) or a board that belongs to a same-named company. It takes under a minute and
 writes `data\board-check.csv`. **OK** = good. **EMPTY** = no openings right now (check the
-company's site). **CHECK** or **ERROR** = look into it; if Lockheed shows ERROR right after a
-refresh, its site is just rate-limiting, so run the check again later.
+company's site). **CHECK** or **ERROR** = look into it; if Lockheed shows ERROR, its site is
+probably rate-limiting, so run the check again later.
 
-**Resume matcher: catch up on qualifications** (e.g. after adding several companies). Normal runs read
-new roles' qualifications for up to 3 minutes. To read everything outstanding in one go (can take an
-hour; don't run it near 8 AM or 5 PM):
-```
-powershell -ExecutionPolicy Bypass -File .\Update-Jobs.ps1 -QualsOnly -QualsMinutes 90
-```
-If you change how qualifications are read in `Quals.ps1`, raise `$QUALS_PARSE` at its top: roles from job
-boards that include descriptions are re-read for free. Raising `$QUALS_VERSION` re-reads every posting (slow).
+**Resume matcher qualifications:** each update reads up to 15 minutes' worth of postings that haven't been
+read yet, newest first, so a big batch of new companies catches up over a few runs on its own. If you change
+how qualifications are read in `Quals.ps1`, raise `$QUALS_PARSE` at its top (roles from job boards that
+include descriptions are re-read for free); raising `$QUALS_VERSION` re-reads every posting (slow).
 
 **A company shows in orange on the dashboard (couldn't be reached):**
 1. Open its job board from `career-sources.md`.
 2. If the company moved to a new careers site, update `companies.json`.
-3. If it was a one-day outage, do nothing; the old roles stay visible until the next good refresh.
+3. If it was a one-day outage, do nothing; the old roles stay visible until the next good update.
+4. If a site keeps failing only on GitHub (some sites limit traffic from cloud servers), note it in
+   `companies.json` -> `note`; its last-seen roles stay visible.
 
-**Refreshes keep running past 25 minutes:**
-1. Check `data\run-history.csv` for timings.
-2. Raise the limit with `Install-DailyTask.ps1 -LimitMinutes 35`.
-3. Lockheed Martin's site is the slowest, because it limits how fast it can be read.
+**Updates stopped running:** GitHub pauses scheduled workflows in a public repository after 60 days without
+any activity. The data branch is updated twice a day, which normally counts, but if the Actions tab shows
+"This scheduled workflow is disabled", click **Enable workflow**.
 
 ## The shared website (GitHub Pages)
-- **Live at** https://lucasnd2016.github.io/gu-job-tracker/, served free by GitHub Pages from the public
-  repository `Lucasnd2016/gu-job-tracker`. After each morning refresh, `Run-Daily.ps1` runs
-  `Publish-Site.ps1`, which uploads only `index.html` (a copy of `dashboard.html`), `data\jobs-data.js`,
-  `places.js`, `run-status.js`, the qualifications files (`quals-index.js`, `quals\`) and the PDF reader
-  (`lib\pdfjs`). Each upload replaces the previous one, so the repository stays small.
-- **If an upload fails,** you get a Windows notification, and details are in `data\last-publish-errors.log`.
-  Usually the GitHub sign-in expired: double-click `Publish now.cmd` and sign in again in the browser.
-- **Taking over publishing:** either (a) the old owner adds you as a collaborator on the repository
-  (Settings, then Collaborators), or (b) you create your own empty public repository, then run
-  `Publish-Site.ps1 -Repo https://github.com/<you>/<repo>.git` once and turn on Pages
-  (Settings, then Pages, then Deploy from a branch, main, / (root)). Option (b) changes the link.
-  Needs Git for Windows (free) installed.
-- Don't edit files on GitHub directly; the next upload overwrites them.
+- **Live at** https://lucasnd2016.github.io/gu-job-tracker/, served free by GitHub Pages. Each update
+  publishes `index.html` (a copy of `dashboard.html`), `data\jobs-data.js`, `places.js`, `run-status.js`,
+  the qualifications files (`quals-index.js`, `quals\`) and the PDF reader (`lib\pdfjs`).
+- Settings > Pages > Source must stay **GitHub Actions**.
+- To publish under your own account, transfer the repository (Settings > General > Transfer); the address
+  becomes `<you>.github.io/gu-job-tracker/`.
 
 ## Sharing with classmates
-- **Simplest:** send people the website link above. Only the owner's computer runs the daily refresh.
+- **Simplest:** send people the website link above.
 - **Votes:** each person's 👍/👎 votes stay in their own browser until they click **Export votes**
-  and send you the file. Put the files in `feedback\`, and the next refresh combines them for
-  everyone.
-
+  and send you the file. Upload the files into the repository's `feedback` folder (on github.com:
+  open `feedback`, **Add file** > **Upload files** > **Commit changes**). That starts an update that
+  combines everyone's votes.
 ## Data sources and limits
 - **Jobs** come from each company's public job board. See `career-sources.md`; every board there
   was checked by the original owner.
