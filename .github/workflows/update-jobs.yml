@@ -21,6 +21,7 @@ on:
       - 'filters.json'
       - 'skills.json'
       - 'dashboard.html'
+      - 'firebase-config.js'
       - '*.ps1'
       - 'feedback/**'
       - 'lib/**'

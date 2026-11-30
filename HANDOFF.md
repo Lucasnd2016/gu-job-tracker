@@ -149,7 +149,43 @@ any activity. The data branch is updated twice a day, which normally counts, but
 - **Votes:** each person's 👍/👎 votes stay in their own browser until they click **Export votes**
   and send you the file. Upload the files into the repository's `feedback` folder (on github.com:
   open `feedback`, **Add file** > **Upload files** > **Commit changes**). That starts an update that
-  combines everyone's votes.
+  combines everyone's votes. (Votes in a signed-in account aren't combined automatically; people still
+  use **Export votes** for that.)
+
+## Accounts (Sign in with Google)
+- **What it is:** a "Sign in with Google" button that keeps each person's saved roles, saved searches,
+  👍/👎 votes, schools and (only if they tick the box) resume-matching profile in their account, so it
+  follows them across devices. Resumes themselves are never uploaded. Only `@georgetown.edu` Google
+  accounts can sign in (Georgetown email runs on Google Workspace).
+- **Where it lives:** a free Firebase project (Google), Spark plan with no billing account, so it can't
+  charge anything; at classmate scale it stays far inside the free limits. Settings are in
+  `firebase-config.js` (set it to `null` to switch sign-in off; everything else keeps working per browser).
+  Each person's data is one Firestore record, `users/<their id>`.
+- **Security rules** (Firebase console > Firestore Database > Rules). Each signed-in Georgetown user can
+  read and write only their own record:
+  ```
+  rules_version = '2';
+  service cloud.firestore {
+    match /databases/{database}/documents {
+      match /users/{uid} {
+        allow read, write: if request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.matches('.*@georgetown[.]edu$');
+      }
+    }
+  }
+  ```
+- **Firebase console checklist:** Authentication > Sign-in method > Google enabled; Authentication >
+  Settings > Authorized domains includes the website's domain (`lucasnd2016.github.io`; add the new one if
+  the repository moves). To allow other email domains, change `ALLOWED_DOMAIN` in `dashboard.html` and
+  the rule above.
+- **Taking over:** the old owner adds you to the Firebase project (Project settings > Users and
+  permissions > Add member, role Owner). Firebase doesn't let you read people's records casually, and you
+  shouldn't; the data belongs to each user.
+- **Someone wants their data deleted:** Firebase console > Firestore Database > `users` > find the record
+  whose `email` matches > delete it; and Authentication > Users > delete the user.
+
 ## Data sources and limits
 - **Jobs** come from each company's public job board. See `career-sources.md`; every board there
   was checked by the original owner.

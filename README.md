@@ -45,9 +45,21 @@ Free LinkedIn accounts have a monthly limit on searches.
 ## Save roles for later (★ Saved)
 Click **☆ Save** on any role (next to *Find alumni*). Click **★ Saved** above the list to see only
 your saved roles, open or closed, whatever group or MBA-fit setting is on. You can also type "my saved
-jobs" in the Ask box. Saved roles are kept **in your own browser** (like 👍/👎 votes), so they don't
-follow you to another device or browser. If a company takes a saved role down, it stays in your list
-under "No longer listed" with its original link.
+jobs" in the Ask box. If a company takes a saved role down, it stays in your list under "No longer
+listed" with its original link.
+
+## My searches
+Set the filters you want (group, MBA fit, companies, role types, location, New, Type, keywords), open
+**My searches**, name it and click **Save current search**. Pick it from the same menu any time to get
+those filters back.
+
+## Sign in with Google (Georgetown accounts)
+Without signing in, saved roles, searches, 👍/👎 votes and schools are kept in your own browser.
+**Sign in with Google** (top right, @georgetown.edu accounts only) keeps them in your account so they
+follow you to any device. In the account menu you can also choose to keep your **resume-matching
+profile** (skills, years, degree, clearance) in your account, so matches work on your phone too. **Your
+resume itself is never uploaded.** Signing out clears your saved items from that browser (handy on
+shared computers); they stay in your account. Uses Google's Firebase on its free plan; see HANDOFF.md.
 
 ## Match my resume / Compare my resume (free, no AI, stays on your device)
 - **Match my resume** (next to *Show me*): drop in a resume as a PDF, Word (.docx) or text file, or

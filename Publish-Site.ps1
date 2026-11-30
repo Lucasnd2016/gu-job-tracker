@@ -30,6 +30,7 @@ if (-not $OutDir -and (Test-Path (Join-Path $root '.github\workflows\update-jobs
 function Copy-SiteFiles($dest) {
   New-Item -ItemType Directory -Force (Join-Path $dest 'data') | Out-Null
   Copy-Item (Join-Path $root 'dashboard.html') (Join-Path $dest 'index.html') -Force
+  Copy-Item (Join-Path $root 'firebase-config.js') (Join-Path $dest 'firebase-config.js') -Force -ErrorAction SilentlyContinue   # sign-in settings
   foreach ($f in 'jobs-data.js', 'places.js', 'run-status.js', 'quals-index.js') {
     $src = Join-Path $root "data\$f"; if (Test-Path $src) { Copy-Item $src (Join-Path $dest "data\$f") -Force }
   }
