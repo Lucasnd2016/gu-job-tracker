@@ -395,6 +395,18 @@
   .rs-bar button.on { font-weight: 700; text-decoration: none; color: var(--accent); }
   @media (prefers-color-scheme: dark) { .rs-bar button.on { color: var(--link); } }
   .row-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* ★ saved roles */
+  .save-btn.on { color: var(--intern); background: var(--intern-soft); border-color: color-mix(in srgb, var(--intern) 45%, transparent); }
+  .save-btn.on:hover { color: var(--intern); background: var(--intern-soft); border-color: var(--intern); }
+  .saved-chip .n { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .saved-chip:has(input:checked) { color: var(--intern); background: var(--intern-soft); border-color: var(--intern); }
+  .saved-gone { margin: 0 14px 14px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 10px; font-size: 13px; color: var(--text-secondary); }
+  .saved-gone[hidden] { display: none; }
+  .saved-gone span { color: var(--text-muted); }
+  .saved-gone ul { margin: 6px 0 0; padding-left: 18px; }
+  .saved-gone li { margin: 3px 0; }
+  .saved-gone a { color: var(--link); }
+  .saved-gone button { font: inherit; font-size: 12px; border: none; background: none; color: var(--text-muted); cursor: pointer; text-decoration: underline; padding: 0 0 0 6px; }
   .match-pill { font: inherit; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; cursor: pointer; white-space: nowrap; border: 1px solid transparent; font-variant-numeric: tabular-nums; }
   .m-hi { background: var(--new-soft); color: var(--new); border-color: color-mix(in srgb, var(--new) 45%, transparent); }
   .m-mid { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
@@ -547,6 +559,7 @@
         <label class="chip sel" id="f-type-wrap"><span class="sel-k">Type</span><select id="f-type" aria-label="Job type">
           <option value="">All job types</option><option value="jobs">Full- &amp; part-time</option><option value="full">Full-time</option><option value="part">Part-time</option><option value="intern">Internships</option>
         </select></label>
+        <label class="chip saved-chip" title="Roles you've saved with ☆ Save (kept in this browser)"><input type="checkbox" id="f-saved"> ★ Saved<span class="n" id="saved-n"></span></label>
         <label class="chip"><input type="checkbox" id="f-us"> US only</label>
         <label class="chip"><input type="checkbox" id="f-closed"> Show closed</label>
         <button type="button" class="clear-all" id="clear-all" hidden>Reset filters</button>
@@ -578,6 +591,7 @@
       </table>
       </div>
       <div class="empty" id="empty" hidden>No roles match these filters.</div>
+      <div class="saved-gone" id="saved-gone" hidden></div>
     </section>
 
     <aside class="panel side">
@@ -687,7 +701,7 @@
     return state.nearRemote && j.remote;
   };
 
-  const state = { q: '', group: '', fit: 'possible', near: null, radius: 25, nearRemote: false, cos: new Set(), cats: new Set(), newH: 0, jtype: '', fUS: false, fClosed: false, onlyClosed: false, sort: 'date', dir: -1 };
+  const state = { q: '', group: '', fit: 'possible', near: null, radius: 25, nearRemote: false, cos: new Set(), cats: new Set(), newH: 0, jtype: '', saved: false, fUS: false, fClosed: false, onlyClosed: false, sort: 'date', dir: -1 };
   // MBA fit: 'strong' = strong only, 'possible' = strong + possible (default), 'all' = everything
   const HAS_FIT = D.jobs.some((j) => j.fit);
   const FIT_LABEL = { strong: 'Strong', possible: 'Possible', low: 'Low' };
@@ -703,6 +717,15 @@
   const inFit = (j) => !HAS_FIT || state.fit === 'all' || effFit(j) === 'strong' || (state.fit === 'possible' && effFit(j) === 'possible');
   const THUMB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Zm0 0 4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7"/></svg>';
   const THUMB_DOWN = THUMB.replace('aria-hidden="true"', 'aria-hidden="true" style="transform:rotate(180deg)"');
+
+  // ★ Saved roles. Kept in this browser only, with title/company/link so a role that's later taken
+  // down (and drops out of the tracker) can still be found.
+  const SAVED_KEY = 'natsec-tracker-saved';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SAVED_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const persistSaved = () => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch (e) {} };
+  const isSaved = (j) => !!(j.key && saved[j.key]);
+  const STAR = (on) => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4l-5.6 2.9 1.1-6.2L3 9.7l6.2-.9Z"/></svg>`;
   const GROUPS = (D.groups && D.groups.length ? D.groups : [{ id: 'natsec', name: 'NatSec100' }])
     .filter((g) => D.companies.some((c) => (c.group || 'natsec') === g.id));
   const groupOf = Object.fromEntries(D.companies.map((c) => [c.name, c.group || 'natsec']));
@@ -748,8 +771,8 @@
   function base() {
     const q = state.q.toLowerCase();
     return D.jobs.filter((j) =>
-      inGroup(j) && inFit(j) &&
-      (state.onlyClosed ? !j.active : state.fClosed ? true : j.active) &&
+      // the Saved view shows every saved role, open or closed, whatever its company group or MBA-fit rating
+      (state.saved ? isSaved(j) : inGroup(j) && inFit(j) && (state.onlyClosed ? !j.active : state.fClosed ? true : j.active)) &&
       (!state.newH || (j.active && j.ageH !== null && j.ageH <= state.newH)) &&
       inType(j) &&
       (!state.fUS || j.isUS) &&
@@ -853,7 +876,7 @@
       return `<tr class="${j.active ? '' : 'closed'}${v < 0 ? ' voted-down' : ''}">
         <td class="title"><a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>${badges}
           <div class="meta">${esc(j.category)}${j.dept ? ' · ' + esc(j.dept) : ''}</div>
-          ${j.key ? `<div class="row-acts"><button type="button" class="alum-btn" data-key="${esc(j.key)}" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18.5 14.5c1.6.8 2.5 2.6 2.5 5.5"/></svg>Find alumni</button><button type="button" class="alum-btn cmp-btn" data-cmp="${esc(j.key)}" title="See which of this role's qualifications your resume shows, and what's missing">${DOC_ICON}Compare my resume</button></div>` : ''}</td>
+          ${j.key ? `<div class="row-acts"><button type="button" class="alum-btn save-btn${isSaved(j) ? ' on' : ''}" data-save="${esc(j.key)}" aria-pressed="${isSaved(j)}" title="${isSaved(j) ? 'Saved. Click to remove it from your saved roles' : 'Save this role so you can find it later under ★ Saved'}">${STAR(isSaved(j))}${isSaved(j) ? 'Saved' : 'Save'}</button><button type="button" class="alum-btn" data-key="${esc(j.key)}" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18.5 14.5c1.6.8 2.5 2.6 2.5 5.5"/></svg>Find alumni</button><button type="button" class="alum-btn cmp-btn" data-cmp="${esc(j.key)}" title="See which of this role's qualifications your resume shows, and what's missing">${DOC_ICON}Compare my resume</button></div>` : ''}</td>
         <td class="fitc">${fitCell}</td>
         <td class="co"><span class="co-in"><span class="av" aria-hidden="true">${esc(initials(j.company))}</span>${SITE[j.company]
           ? `<a class="co-link" href="${esc(SITE[j.company])}" target="_blank" rel="noopener noreferrer" title="Visit ${esc(j.company)}'s website">${esc(j.company)}<span class="ext" aria-hidden="true">↗</span></a>`
@@ -867,6 +890,17 @@
     }).join('');
     $('rows').innerHTML = html;
     $('empty').hidden = rows.length > 0;
+    $('empty').textContent = state.saved
+      ? (Object.keys(saved).length ? 'None of your saved roles match these filters.' : 'No saved roles yet. Click ☆ Save on any role to keep it here.')
+      : 'No roles match these filters.';
+    // saved roles that have dropped out of the tracker (taken down more than 30 days ago)
+    const gone = state.saved ? Object.entries(saved).filter(([k]) => !byKey[k]) : [];
+    const hiddenN = state.saved ? Object.keys(saved).filter((k) => byKey[k]).length - rows.length : 0;
+    $('saved-gone').hidden = !gone.length && hiddenN <= 0;
+    $('saved-gone').innerHTML =
+      (hiddenN > 0 ? `<div>${hiddenN} more saved role${hiddenN === 1 ? ' is' : 's are'} hidden by your other filters. <button type="button" data-showall>Show all saved</button></div>` : '') +
+      (!gone.length ? '' : `<b>No longer listed</b> <span>(taken down more than 30 days ago)</span><ul>` +
+        gone.map(([k, s]) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a> · ${esc(s.c)} <button type="button" data-unsave="${esc(k)}">Remove</button></li>`).join('') + '</ul>');
     $('count').innerHTML = '<b>' + rows.length.toLocaleString() + '</b> role' + (rows.length === 1 ? '' : 's');
     document.querySelectorAll('th').forEach((th) => {
       th.querySelector('.arrow').textContent = th.dataset.sort === state.sort ? (state.dir > 0 ? '▲' : '▼') : '';
@@ -956,7 +990,10 @@
     renderTiles();
     if (typeof renderFeedback === 'function') renderFeedback();
     if (CV) renderResumeBar();   // strong-match count follows the group / fit filters
-    $('clear-all').hidden = !(state.near || state.group || state.fit !== 'possible' || state.cats.size || state.cos.size || state.q || state.newH || state.jtype || state.fUS || state.fClosed || state.onlyClosed);
+    $('clear-all').hidden = !(state.near || state.group || state.fit !== 'possible' || state.cats.size || state.cos.size || state.q || state.newH || state.jtype || state.saved || state.fUS || state.fClosed || state.onlyClosed);
+    const nSaved = Object.keys(saved).length;
+    $('saved-n').textContent = nSaved ? ' ' + nSaved : '';
+    $('f-saved').checked = state.saved;
     persist();
   }
 
@@ -1023,10 +1060,25 @@
   $('clear-all').addEventListener('click', () => {
     state.cats.clear(); state.cos.clear(); state.q = ''; state.group = ''; state.fit = 'possible';
     state.newH = 0; state.jtype = '';
-    state.fUS = state.fClosed = state.onlyClosed = false;
+    state.fUS = state.fClosed = state.onlyClosed = state.saved = false;
     state.near = null; state.nearRemote = false; $('near-remote').checked = false;
     ['f-us', 'f-closed'].forEach((id) => { $(id).checked = false; });
     render();
+  });
+  $('f-saved').addEventListener('change', (e) => { state.saved = e.target.checked; state.onlyClosed = false; render(); });
+  // ☆ Save / ★ Saved on a row, and "Remove" in the no-longer-listed box
+  function toggleSaved(key) {
+    const j = byKey[key], was = saved[key];
+    if (was) delete saved[key];
+    else if (j) saved[key] = { t: j.title, c: j.company, u: j.url, at: new Date().toISOString().slice(0, 10) };
+    persistSaved(); render();
+    if (was) toast('Removed from your saved roles.', () => { saved[key] = was; persistSaved(); render(); });
+    else toast('Saved. Find it any time with ★ Saved above the list (in this browser).');
+  }
+  $('rows').addEventListener('click', (e) => { const b = e.target.closest('[data-save]'); if (b) { e.stopPropagation(); toggleSaved(b.dataset.save); } });
+  $('saved-gone').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unsave]'); if (b) { toggleSaved(b.dataset.unsave); return; }
+    if (e.target.closest('[data-showall]')) { $('clear-all').click(); state.saved = true; render(); }
   });
   [['f-us', 'fUS'], ['f-closed', 'fClosed']].forEach(([id, k]) =>
     $(id).addEventListener('change', (e) => { state[k] = e.target.checked; state.onlyClosed = false; render(); }));
@@ -1048,7 +1100,7 @@
   }));
   document.querySelectorAll('.tile').forEach((t) => t.addEventListener('click', () => {
     const p = t.dataset.preset;
-    state.newH = p === 'new' ? 168 : 0; state.jtype = p === 'intern' ? 'intern' : ''; state.onlyClosed = p === 'closed'; state.fClosed = false;
+    state.newH = p === 'new' ? 168 : 0; state.jtype = p === 'intern' ? 'intern' : ''; state.onlyClosed = p === 'closed'; state.fClosed = false; state.saved = false;
     $('f-closed').checked = false;
     render();
   }));
@@ -1223,7 +1275,7 @@
     const used = [];            // what we understood, for the summary line
     const notes = [];
     const take = (phrase) => { t = t.replace(phrase, ' '); };   // remove understood words
-    const res = { cos: new Set(), cats: new Set(), group: '', near: null, radius: null, remote: false, jtype: '', newH: 0, fit: null, us: false, q: '' };
+    const res = { cos: new Set(), cats: new Set(), group: '', near: null, radius: null, remote: false, jtype: '', newH: 0, saved: false, fit: null, us: false, q: '' };
 
     // pay isn't filterable yet; say so instead of guessing
     if (/\$\s?\d|\b\d{2,3}k\b|\bsalary\b|\bpay(ing)?\b|\bcomp(ensation)?\b/.test(t)) {
@@ -1239,6 +1291,10 @@
     if (/ (strong fit|best fit|top fit|best matches|strongest|top matches|great fit) /.test(t)) { res.fit = 'strong'; take(/ (strong|best|top|great) fit | best matches | strongest | top matches /g); }
     else if (/ (all roles|any fit|everything|show everything|including low fit) /.test(t)) { res.fit = 'all'; take(/ all roles | any fit | everything | show everything | including low fit /g); }
     // internships / remote / US (the "new this week" check runs after places, so "New York" stays a place)
+    // "my saved jobs", "saved roles", "starred", "favorites", "bookmarked"
+    if (/ ((my|the) )?(saved|starred|favou?rites?|favou?rited|bookmarked|bookmarks|shortlist(ed)?)( (jobs?|roles?|positions?|list|ones))? /.test(t)) {
+      res.saved = true; take(/ ((my|the) )?(saved|starred|favou?rites?|favou?rited|bookmarked|bookmarks|shortlist(ed)?)( (jobs?|roles?|positions?|list|ones))? /g);
+    }
     // job type: "full and part time", "no internships", "part time", "full time", internships
     if (/ (full time (and|or|&) part time|part time (and|or|&) full time|no internships?|not internships?|without internships?|excluding internships?|non intern(ship)?s?) /.test(t)) {
       res.jtype = 'jobs'; take(/ full time (and|or|&) part time | part time (and|or|&) full time | (no|not|without|excluding) internships? | non intern(ship)?s? /g);
@@ -1330,7 +1386,7 @@
     state.near = res.near ? { name: res.near.name, st: res.near.st, lat: res.near.lat, lon: res.near.lon } : null;
     if (res.radius) state.radius = res.radius;
     state.nearRemote = !!(res.remote && res.near);
-    state.jtype = res.jtype; state.newH = res.newH; state.fUS = res.us; state.fClosed = false; state.onlyClosed = false;
+    state.jtype = res.jtype; state.newH = res.newH; state.saved = res.saved; state.fUS = res.us; state.fClosed = false; state.onlyClosed = false;
     state.fit = res.fit || 'possible';     // each question starts from the default (Strong + possible) unless it says otherwise
     state.q = res.q || (res.remote && !res.near ? 'remote' : '');
     $('f-us').checked = state.fUS;
@@ -1348,6 +1404,7 @@
     if (res.jtype) tags.push(['Type', { jobs: 'Full- & part-time', full: 'Full-time', part: 'Part-time', intern: 'Internships' }[res.jtype]]);
     if (res.newH) tags.push(['New', { 24: 'Last 24 hours', 72: 'Last 72 hours', 168: 'This week' }[res.newH]]);
     if (res.us) tags.push(['', 'US only']);
+    if (res.saved) tags.push(['', '★ Your saved roles']);
     if (res.fit) tags.push(['MBA fit', res.fit === 'strong' ? 'Strong only' : 'All roles']);
     if (res.q && state.q === res.q) tags.push(['Keywords', `“${res.q}”`]);
     const n = document.querySelectorAll('#rows tr').length;
@@ -1430,11 +1487,11 @@
     if (menuFor) { menuFor.setAttribute('aria-expanded', 'false'); menuFor = null; }
   }
   $('rows').addEventListener('click', (e) => {
-    const b = e.target.closest('.alum-btn:not(.cmp-btn)'); if (!b) return;
+    const b = e.target.closest('.alum-btn:not(.cmp-btn):not(.save-btn)'); if (!b) return;
     e.stopPropagation();
     if (menuFor === b) closeAlumniMenu(); else openAlumniMenu(b);
   });
-  document.addEventListener('click', (e) => { if (!$('alum-menu').hidden && !e.target.closest('#alum-menu') && !e.target.closest('.alum-btn:not(.cmp-btn)')) closeAlumniMenu(); });
+  document.addEventListener('click', (e) => { if (!$('alum-menu').hidden && !e.target.closest('#alum-menu') && !e.target.closest('.alum-btn:not(.cmp-btn):not(.save-btn)')) closeAlumniMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAlumniMenu(); });
   addEventListener('scroll', () => closeAlumniMenu(), { passive: true });
   $('alum-menu').addEventListener('click', (e) => { if (e.target.closest('a')) setTimeout(closeAlumniMenu, 50); });

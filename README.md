@@ -42,6 +42,13 @@ are there by default). Each person's list is saved in their own browser. If you 
 LinkedIn page address (`linkedin.com/school/...`), its links use LinkedIn's more precise alumni tool.
 Free LinkedIn accounts have a monthly limit on searches.
 
+## Save roles for later (★ Saved)
+Click **☆ Save** on any role (next to *Find alumni*). Click **★ Saved** above the list to see only
+your saved roles, open or closed, whatever group or MBA-fit setting is on. You can also type "my saved
+jobs" in the Ask box. Saved roles are kept **in your own browser** (like 👍/👎 votes), so they don't
+follow you to another device or browser. If a company takes a saved role down, it stays in your list
+under "No longer listed" with its original link.
+
 ## Match my resume / Compare my resume (free, no AI, stays on your device)
 - **Match my resume** (next to *Show me*): drop in a resume as a PDF, Word (.docx) or text file, or
   paste it. The page reads it **in your own browser. It is never uploaded or sent anywhere**, and
