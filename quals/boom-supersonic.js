@@ -1,0 +1,1 @@
+window.QUALS_ADD && window.QUALS_ADD({"Boom Supersonic|df6f101d-6751-459c-8f96-81d80aacb274":[["A track record of getting suppliers to do things they said couldn\u0027t be done."],[]]});
